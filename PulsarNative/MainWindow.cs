@@ -681,9 +681,9 @@ public partial class MainWindow : Window
         var variants = new Button
         {
             Content = $"Variants ({track.variants.Count})",
-            MinWidth = 104,
-            Command = new RelayCommand(() => ShowVariantEditor(index, track, variants))
+            MinWidth = 104
         };
+        variants.Command = new RelayCommand(() => ShowVariantEditor(index, track, variants));
 
         Control[] controls = { number, slot, file, name, author, version, music, variants };
         for (int i = 0; i < controls.Length; i++)
