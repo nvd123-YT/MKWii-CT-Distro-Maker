@@ -45,7 +45,8 @@ mkdir -p "${CONTENTS}/MacOS" "${CONTENTS}/Resources/Payload" "${CONTENTS}/Resour
 ditto "${WINE_APP_PATH}" "${CONTENTS}/Frameworks/Wine Staging.app"
 ditto "${PULSAR_EXE}" "${CONTENTS}/Resources/Payload/Pulsar Pack Creator.exe"
 ditto "${DOTNET_RUNTIME_EXE}" "${CONTENTS}/Resources/Runtime/windowsdesktop-runtime-7.0.20-win-x64.exe"
-install -m 755 "${ROOT_DIR}/macOS/launch-pulsar.sh" "${CONTENTS}/MacOS/PulsarLauncher"
+install -m 755 "${ROOT_DIR}/macOS/launch-pulsar.sh" "${CONTENTS}/MacOS/launch-pulsar.sh"
+xcrun swiftc -O -framework AppKit -o "${CONTENTS}/MacOS/PulsarLauncher" "${ROOT_DIR}/macOS/PulsarLauncher.swift"
 
 cat > "${CONTENTS}/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
