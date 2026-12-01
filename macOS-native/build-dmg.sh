@@ -4,9 +4,6 @@ ROOT_DIR="$(cd -- "$(dirname -- "$0")/.." && pwd -P)"
 DIST_DIR="$ROOT_DIR/dist/native"
 BUILD_DIR="$ROOT_DIR/.build/native"
 PUBLISH_DIR="$BUILD_DIR/publish"
-if [[ -n "$DIST_DIR_OVERRIDE" ]]; then DIST_DIR="$DIST_DIR_OVERRIDE"; fi
-if [[ -n "$BUILD_DIR_OVERRIDE" ]]; then BUILD_DIR="$BUILD_DIR_OVERRIDE"; fi
-if [[ -n "$PUBLISH_DIR_OVERRIDE" ]]; then PUBLISH_DIR="$PUBLISH_DIR_OVERRIDE"; fi
 SZS_PROJECT_DIR="$SZS_PROJECT_DIR"
 
 if [[ -z "$SZS_PROJECT_DIR" || ! -d "$SZS_PROJECT_DIR" ]]; then
