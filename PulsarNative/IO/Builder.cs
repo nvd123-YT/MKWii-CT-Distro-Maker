@@ -787,13 +787,14 @@ namespace Pulsar_Pack_Creator.IO
                         string expertName = cup.expertFileNames[i, mode];
                         if (expertName != "RKG File" && expertName != "")
                         {
-                            string rkgName = $"input/{PulsarGame.ttModeFolders[mode, 1]}\\{expertName}.rkg".ToLowerInvariant();
+                            string rkgName = $"input/{PulsarGame.ttModeFolders[mode, 1]}/{expertName}.rkg".ToLowerInvariant();
                             if (!inputFiles.Contains(rkgName))
                             {
                                 error = $"{rkgName}";
                                 return Result.FileNotFound;
                             }
 
+                            rkgName = ResolveInputPath(rkgName);
                             using BigEndianReader rkg = new BigEndianReader(File.Open(rkgName, FileMode.Open));
                             rkg.BaseStream.Position = 0xC;
                             ushort halfC = rkg.ReadUInt16();
