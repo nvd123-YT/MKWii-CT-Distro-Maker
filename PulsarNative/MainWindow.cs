@@ -216,7 +216,7 @@ public partial class MainWindow : Window
         RefreshCup();
         ToolPaths.PrepareEnvironment();
 
-        if (File.Exists(ToolPaths.Get("wszst")))
+        if (ToolPaths.Exists("wszst") && ToolPaths.Exists("wimgt"))
         {
             try
             {
@@ -239,6 +239,19 @@ public partial class MainWindow : Window
         workspace = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             "Pulsar Pack Creator");
+
+        Directory.CreateDirectory(workspace);
+        Directory.CreateDirectory(Path.Combine(workspace, "input"));
+        Directory.CreateDirectory(Path.Combine(workspace, "input", "CupIcons"));
+        Directory.CreateDirectory(Path.Combine(workspace, "output"));
+        Directory.CreateDirectory(Path.Combine(workspace, "temp"));
+
+        foreach (string modeFolder in PulsarGame.ttModeFolders.Cast<string>())
+            Directory.CreateDirectory(Path.Combine(workspace, "input", modeFolder));
+
+        string bmgTemplate = Path.Combine(workspace, "temp", "PulsarBMG.txt");
+        if (!File.Exists(bmgTemplate))
+            File.WriteAllText(bmgTemplate, PulsarRes.BMG);
 
         Directory.SetCurrentDirectory(workspace);
     }
@@ -771,7 +784,7 @@ public partial class MainWindow : Window
             SetStatus("Enter a Wiimmfi region ID in Distribution settings.");
             return;
         }
-        if (!File.Exists(ToolPaths.Get("wbmgt")) || !File.Exists(ToolPaths.Get("wszst")))
+        if (!ToolPaths.Exists("wbmgt") || !ToolPaths.Exists("wszst") || !ToolPaths.Exists("wimgt"))
         {
             SetStatus("The bundled Wiimm SZS tools are missing. The pack builder cannot run yet.");
             return;
