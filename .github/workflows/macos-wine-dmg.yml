@@ -53,10 +53,10 @@ jobs:
           curl --fail --location --retry 3 \
             "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/7.0.20/windowsdesktop-runtime-7.0.20-win-x64.exe" \
             -o "$RUNTIME"
-          echo "57e7c16e7226c9a29dbc3faed9e5876cec494c7660528052f52160521e7b714  $RUNTIME" | shasum -a 256 --check"
+          echo "57e7c16e7226c9a29dbc3faedd9e5876cec494c7660528052f52160521e7b714  $RUNTIME" | shasum -a 256 --check
           echo "DOTNET_RUNTIME_EXE=$RUNTIME" >> "$GITHUB_ENV"
 
-      - name: Smoke-test Wine prefix and .NET desktop runtime
+      - name: Smoke-test Wine, .NET Desktop Runtime, and Pulsar startup
         shell: bash
         run: |
           set -euo pipefail
@@ -65,6 +65,7 @@ jobs:
           export WINEARCH=win64
           export WINEDEBUG=-all
           arch -x86_64 "$WINE_BIN/wineboot" -u
+
           set +e
           arch -x86_64 "$WINE_BIN/wine" "$DOTNET_RUNTIME_EXE" /install /quiet /norestart
           INSTALL_STATUS=$?
@@ -75,13 +76,50 @@ jobs:
             find "$WINEPREFIX/drive_c/Program Files/dotnet" -maxdepth 5 -print 2>/dev/null || true
             exit 1
           fi
-          echo "Windows Desktop Runtime 7.0.20 installed in clean Wine prefix."
+
+          WORKSPACE="$RUNNER_TEMP/pulsar-smoke-workspace"
+          mkdir -p "$WORKSPACE/input/CupIcons" "$WORKSPACE/temp" "$WORKSPACE/output"
+          cp "PulsarPackCreator/Executable/Pulsar Pack Creator.exe" "$WORKSPACE/Pulsar Pack Creator.exe"
+          cd "$WORKSPACE"
+
+          # A still-running GUI process after the timeout means the startup
+          # window stayed open. Python supplies a timeout on stock macOS.
+          python3 - "$WINE_BIN/wine" "$WORKSPACE/Pulsar Pack Creator.exe" "$RUNNER_TEMP/pulsar-startup.log" <<'PY'
+          import os
+          import signal
+          import subprocess
+          import sys
+
+          wine, exe, log_path = sys.argv[1:]
+          with open(log_path, "w", encoding="utf-8") as log:
+              process = subprocess.Popen(
+                  ["arch", "-x86_64", wine, exe],
+                  stdout=log,
+                  stderr=subprocess.STDOUT,
+                  start_new_session=True,
+              )
+              try:
+                  status = process.wait(timeout=45)
+              except subprocess.TimeoutExpired:
+                  os.killpg(process.pid, signal.SIGTERM)
+                  try:
+                      process.wait(timeout=5)
+                  except subprocess.Timeout.Expired:
+                      os.killpg(process.pid, signal.SIGKILL)
+                      process.wait()
+                  print("Pulsar remained open for the 45-second startup smoke test.")
+                  sys.exit(0)
+          with open(log_path, encoding="utf-8", errors="replace") as log:
+              print(log.read())
+          print(f"Pulsar exited before the 45-second startup window (exit code {status}).")
+          sys.exit(1)
+          PY
 
       - name: Build DMG
         shell: bash
         run: |
           set -euo pipefail
-          export DIST_DIR="$GITHUB_WORKSPACE/dist/macos"
+          export DIST_DIR="$GITHUB_WORKPACE/dist/macos"
           export BUILD_DIR="$RUNNER_TEMP/pulsar-dmg-build"
           bash macOS/build-dmg.sh
           test -s "$DIST_DIR/Pulsar-Pack-Creator-macOS-2.0.1.dmg"
