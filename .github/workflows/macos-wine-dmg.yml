@@ -1,0 +1,95 @@
+name: macOS DMG (Wine compatibility build)
+
+on:
+  push:
+    branches:
+      - macos-wine-port
+    paths:
+      - ".github/workflows/macos-wine-dmg.yml"
+      - "macOS/**"
+      - "PulsarPackCreator/Executable/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and smoke-test macOS DMG
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - name: Check out Pulsar fork
+        uses: actions/checkout@v4
+
+      - name: Download pinned Wine Staging for macOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pulsar-deps/wine"
+          cd "$RUNNER_TEMP/pulsar-deps"
+          curl --fail --location --retry 3 \
+            "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.21/wine-staging-11.21-macos-x64.tar.xz" \
+            -o wine-staging-11.21-macos-x64.tar.xz
+          echo "d7bcd5abf4df27aae397a7898aef074fea4a2e0b51e0a55aa9659517bbf9d452  wine-staging-11.21-macos-x64.tar.xz" | shasum -a 256 --check
+          tar -xJf wine-staging-11.21-macos-x64.tar.xz -C "$RUNNER_TEMP/pulsar-deps/wine"
+          WINE_APP="$(find "$RUNNER_TEMP/pulsar-deps/wine" -type d -name 'Wine Staging.app' -print -quit)"
+          if [[ -z "$WINE_APP" ]]; then
+            echo "Wine Staging.app was not found in the upstream archive."
+            find "$RUNNER_TEMP/pulsar-deps/wine" -maxdepth 4 -print
+            exit 1
+          fi
+          echo "WINE_APP_PATH=$WINE_APP" >> "$GITHUB_ENV"
+          WINE_BIN="$WINE_APP/Contents/Resources/wine/bin"
+          test -x "$WINE_BIN/wine"
+          test -x "$WINE_BIN/wineboot"
+          arch -x86_64 "$WINE_BIN/wine" --version
+
+      - name: Download and verify .NET 7 Windows Desktop Runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          RUNTIME="$RUNNER_TEMP/pulsar-deps/windowsdesktop-runtime-7.0.20-win-x64.exe"
+          curl --fail --location --retry 3 \
+            "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/7.0.20/windowsdesktop-runtime-7.0.20-win-x64.exe" \
+            -o "$RUNTIME"
+          echo "57e7c16e7226c9a29dbc3faed9e5876cec494c7660528052f52160521e7b714  $RUNTIME" | shasum -a 256 --check"
+          echo "DOTNET_RUNTIME_EXE=$RUNTIME" >> "$GITHUB_ENV"
+
+      - name: Smoke-test Wine prefix and .NET desktop runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          WINE_BIN="$WINE_APP_PATH/Contents/Resources/wine/bin"
+          export WINEPREFIX="$RUNNER_TEMP/pulsar-wine-smoke"
+          export WINEARCH=win64
+          export WINEDEBUG=-all
+          arch -x86_64 "$WINE_BIN/wineboot" -u
+          set +e
+          arch -x86_64 "$WINE_BIN/wine" "$DOTNET_RUNTIME_EXE" /install /quiet /norestart
+          INSTALL_STATUS=$?
+          set -e
+          DESKTOP_RUNTIME="$WINEPREFIX/drive_c/Program Files/dotnet/shared/Microsoft.WindowsDesktop.App/7.0.20"
+          if [[ ! -d "$DESKTOP_RUNTIME" ]]; then
+            echo ".NET Desktop Runtime did not install (exit code $INSTALL_STATUS)."
+            find "$WINEPREFIX/drive_c/Program Files/dotnet" -maxdepth 5 -print 2>/dev/null || true
+            exit 1
+          fi
+          echo "Windows Desktop Runtime 7.0.20 installed in clean Wine prefix."
+
+      - name: Build DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DIST_DIR="$GITHUB_WORKSPACE/dist/macos"
+          export BUILD_DIR="$RUNNER_TEMP/pulsar-dmg-build"
+          bash macOS/build-dmg.sh
+          test -s "$DIST_DIR/Pulsar-Pack-Creator-macOS-2.0.1.dmg"
+
+      - name: Upload DMG for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pulsar-Pack-Creator-macOS-Wine
+          path: dist/macos/*.dmg
+          if-no-files-found: error
+          retention-days: 14
