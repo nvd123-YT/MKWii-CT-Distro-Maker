@@ -2,7 +2,17 @@ namespace Pulsar_Pack_Creator;
 
 public static class PulsarRes
 {
-    private static string PathFor(string name) => Path.Combine(AppContext.BaseDirectory, "Resources", name);
+    private static string PathFor(string name)
+    {
+        string[] candidates =
+        {
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", name)),
+            Path.Combine(AppContext.BaseDirectory, "Resources", name)
+        };
+
+        return candidates.FirstOrDefault(File.Exists)
+            ?? throw new FileNotFoundException($"Bundled Pulsar resource was not found: {name}", candidates[0]);
+    }
 
     public static string BMG => File.ReadAllText(PathFor("BMG.txt"));
     public static byte[] Code => File.ReadAllBytes(PathFor("Code.pul"));
