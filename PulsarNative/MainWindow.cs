@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Pulsar_Pack_Creator.IO;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -215,15 +216,21 @@ public partial class MainWindow : Window
 
         if (ToolPaths.Exists("wszst") && ToolPaths.Exists("wimgt"))
         {
-            try
+            SetStatus("Preparing native Wiimm tools and default cup artwork…");
+            _ = Task.Run(() =>
             {
-                IOBase.ExtractDefaultTPLs();
-                SetStatus("Native toolchain ready. Add tracks to the input folder, then build your distribution.");
-            }
-            catch (Exception ex)
-            {
-                SetStatus($"Wiimm tools were found, but default cup artwork could not be extracted: {ex.Message}");
-            }
+                try
+                {
+                    IOBase.ExtractDefaultTPLs();
+                    Dispatcher.UIThread.Post(() =>
+                        SetStatus("Native toolchain ready. Add tracks to the input folder, then build your distribution."));
+                }
+                catch (Exception ex)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                        SetStatus($"Wiimm tools were found, but default cup artwork could not be extracted: {ex.Message}"));
+                }
+            });
         }
         else
         {
