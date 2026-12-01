@@ -1068,17 +1068,26 @@ public partial class MainWindow : Window
 
     public (string[], string[]) SortTracks()
     {
-        var trackNames = new List<string>();
-        for (int i = 0; i < ctsCupCount; i++)
-            for (int j = 0; j < 4; j++)
-                trackNames.Add(cups[i].tracks[j].main.trackName);
+        // Keep the original Pulsar v3 contract: item 1 is the alphabetized
+        // track-name table; item 2 is the cup-order table. Builder uses this
+        // pair to write each alphabetized entry's original track index.
+        string[] indexedArray = new string[ctsCupCount * 4];
+        for (int cupIndex = 0; cupIndex < ctsCupCount; cupIndex++)
+        {
+            Cup cup = cups[cupIndex];
+            for (int trackIndex = 0; trackIndex < 4; trackIndex++)
+            {
+                Cup.Track.Variant main = cup.tracks[trackIndex].main;
+                indexedArray[cup.idx * 4 + trackIndex] =
+                    main.trackName + (main.versionName == Cup.defaultVersion ? "" : $" {main.versionName}");
+            }
+        }
 
-        if (ctsCupCount % 2 == 1)
-            trackNames.AddRange(trackNames.Take(4));
+        string[] sortedArray = indexedArray
+            .OrderBy(name => System.Text.RegularExpressions.Regex.Replace(name, @"\\[mMxzuc]{.*?}", "").Trim(),
+                StringComparer.InvariantCultureIgnoreCase)
+            .ToArray();
 
-        string[] ordered = trackNames.ToArray();
-        string[] sorted = trackNames.Distinct(StringComparer.InvariantCultureIgnoreCase)
-            .OrderBy(x => x, StringComparer.InvariantCultureIgnoreCase).ToArray();
-        return (ordered, sorted);
+        return (sortedArray, indexedArray);
     }
 }
