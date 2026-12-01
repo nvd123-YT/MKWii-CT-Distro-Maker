@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>PulsarPackCreator</AssemblyName>
+    <RootNamespace>Pulsar_Pack_Creator</RootNamespace>
+    <ApplicationManifest></ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.0" />
+    <PackageReference Include="SkiaSharp" Version="3.119.1" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../PulsarPackCreator/Game Structs.cs" Link="Core/PulsarGame.cs" />
+    <Compile Include="../PulsarPackCreator/IO/BigEndianIO.cs" Link="Core/BigEndianIO.cs" />
+    <Compile Include="../PulsarPackCreator/IO/Importer.cs" Link="IO/Importer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="../PulsarPackCreator/Resources/BMG.txt" Link="Resources/BMG.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/Base.xml" Link="Resources/Base.xml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/Code.pul" Link="Resources/Code.pul" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/CommonAssets.szs" Link="Resources/CommonAssets.szs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/Loader.pul" Link="Resources/Loader.pul" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/MAP.txt" Link="Resources/MAP.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/RaceAssets.szs" Link="Resources/RaceAssets.szs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/UIAssets.szs" Link="Resources/UIAssets.szs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/versions.txt" Link="Resources/versions.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/mkwiiBG.png" Link="Resources/mkwiiBG.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/space.jpg" Link="Resources/space.jpg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../PulsarPackCreator/Resources/transparent.png" Link="Resources/transparent.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
