@@ -420,7 +420,7 @@ public partial class MainWindow : Window
     {
         var grid = new Grid
         {
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,Auto"),
             ColumnDefinitions = new ColumnDefinitions("130,*,*,*,*"),
             RowSpacing = 10,
             ColumnSpacing = 10
