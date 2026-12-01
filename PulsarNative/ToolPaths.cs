@@ -4,36 +4,59 @@ namespace Pulsar_Pack_Creator;
 
 public static class ToolPaths
 {
-    private static readonly string ToolDirectory =
-        Path.Combine(AppContext.BaseDirectory, "Tools");
+    private static readonly string[] ToolDirectories =
+    {
+        Path.Combine(AppContext.BaseDirectory, "Tools"),
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "Tools"))
+    };
 
     public static void PrepareEnvironment()
     {
-        if (!Directory.Exists(ToolDirectory))
-            return;
-
         string current = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-        if (!current.Split(Path.PathSeparator).Contains(ToolDirectory, StringComparer.Ordinal))
-            Environment.SetEnvironmentVariable("PATH", ToolDirectory + Path.PathSeparator + current);
+        var paths = ToolDirectories
+            .Where(Directory.Exists)
+            .Where(path => !current.Split(Path.PathSeparator).Contains(path, StringComparer.Ordinal))
+            .ToArray();
+
+        if (paths.Length > 0)
+            Environment.SetEnvironmentVariable("PATH", string.Join(Path.PathSeparator, paths) + Path.PathSeparator + current);
     }
 
     public static string Get(string tool)
     {
         PrepareEnvironment();
 
-        string candidate = Path.Combine(ToolDirectory, tool);
-        if (OperatingSystem.IsWindows())
+        foreach (string directory in ToolDirectories)
         {
-            string windowsCandidate = candidate + ".exe";
-            if (File.Exists(windowsCandidate))
-                return windowsCandidate;
+            string candidate = Path.Combine(directory, tool);
+            if (OperatingSystem.IsWindows())
+            {
+                string windowsCandidate = candidate + ".exe";
+                if (File.Exists(windowsCandidate))
+                    return windowsCandidate;
+            }
+
+            if (File.Exists(candidate))
+                return candidate;
         }
 
-        if (File.Exists(candidate))
-            return candidate;
-
-        // Allows developers to run from a terminal with the same tools installed in PATH.
+        // Allows development builds with Wiimm tools already installed in PATH.
         return tool;
+    }
+
+    public static bool Exists(string tool)
+    {
+        string resolved = Get(tool);
+        if (Path.IsPathRooted(resolved))
+            return File.Exists(resolved);
+
+        foreach (string directory in ToolDirectories)
+            if (File.Exists(Path.Combine(directory, resolved)))
+                return true;
+
+        return Environment.GetEnvironmentVariable("PATH")?
+            .Split(Path.PathSeparator)
+            .Any(directory => File.Exists(Path.Combine(directory, resolved))) == true;
     }
 
     public static ProcessStartInfo StartInfo(string tool, IEnumerable<string> arguments, string workingDirectory)
