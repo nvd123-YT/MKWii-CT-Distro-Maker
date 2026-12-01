@@ -28,9 +28,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/pulsar-deps/wine"
           cd "$RUNNER_TEMP/pulsar-deps"
-          curl --fail --location --retry 3 \
-            "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.21/wine-staging-11.21-macos-x64.tar.xz" \
-            -o wine-staging-11.21-macos-x64.tar.xz
+          curl --fail --location --retry 3 "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.21/wine-staging-11.21-macos-x64.tar.xz" -o wine-staging-11.21-macos-x64.tar.xz
           echo "d7bcd5abf4df27aae397a7898aef074fea4a2e0b51e0a55aa9659517bbf9d452  wine-staging-11.21-macos-x64.tar.xz" | shasum -a 256 --check
           tar -xJf wine-staging-11.21-macos-x64.tar.xz -C "$RUNNER_TEMP/pulsar-deps/wine"
           WINE_APP="$(find "$RUNNER_TEMP/pulsar-deps/wine" -type d -name 'Wine Staging.app' -print -quit)"
@@ -50,9 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           RUNTIME="$RUNNER_TEMP/pulsar-deps/windowsdesktop-runtime-7.0.20-win-x64.exe"
-          curl --fail --location --retry 3 \
-            "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/7.0.20/windowsdesktop-runtime-7.0.20-win-x64.exe" \
-            -o "$RUNTIME"
+          curl --fail --location --retry 3 "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/7.0.20/windowsdesktop-runtime-7.0.20-win-x64.exe" -o "$RUNTIME"
           echo "57e7c16e7226c9a29dbc3faedd9e5876cec494c7660528052f52160521e7b714  $RUNTIME" | shasum -a 256 --check
           echo "DOTNET_RUNTIME_EXE=$RUNTIME" >> "$GITHUB_ENV"
 
@@ -82,8 +78,8 @@ jobs:
           cp "PulsarPackCreator/Executable/Pulsar Pack Creator.exe" "$WORKSPACE/Pulsar Pack Creator.exe"
           cd "$WORKSPACE"
 
-          # A still-running GUI process after the timeout means the startup
-          # window stayed open. Python supplies a timeout on stock macOS.
+          # A still-running GUI process after the timeout means the startup window stayed open.
+          # Python supplies a timeout because stock macOS does not ship GNU timeout.
           python3 - "$WINE_BIN/wine" "$WORKSPACE/Pulsar Pack Creator.exe" "$RUNNER_TEMP/pulsar-startup.log" <<'PY'
           import os
           import signal
@@ -104,7 +100,7 @@ jobs:
                   os.killpg(process.pid, signal.SIGTERM)
                   try:
                       process.wait(timeout=5)
-                  except subprocess.Timeout.Expired:
+                  except subprocess.TimeoutExpired:
                       os.killpg(process.pid, signal.SIGKILL)
                       process.wait()
                   print("Pulsar remained open for the 45-second startup smoke test.")
@@ -119,7 +115,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export DIST_DIR="$GITHUB_WORKPACE/dist/macos"
+          export DIST_DIR="$GITHUB_WORKSPACE/dist/macos"
           export BUILD_DIR="$RUNNER_TEMP/pulsar-dmg-build"
           bash macOS/build-dmg.sh
           test -s "$DIST_DIR/Pulsar-Pack-Creator-macOS-2.0.1.dmg"
