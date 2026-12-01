@@ -381,8 +381,9 @@ public partial class MainWindow : Window
 
         var iconRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         iconRow.Children.Add(new TextBlock { Text = "Icon filename", VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Gray });
-        cupIconBox.Width = 180;
+        cupIconBox.Width = 155;
         iconRow.Children.Add(cupIconBox);
+        iconRow.Children.Add(new Button { Content = "Browse PNG…", Command = new AsyncRelayCommand(ChooseCupIconAsync) });
         cupHeader.Children.Add(iconRow);
         Grid.SetColumn(iconRow, 2);
         page.Children.Add(cupHeader);
@@ -642,7 +643,7 @@ public partial class MainWindow : Window
     {
         var grid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("50,140,2*,1.5*,120,120,120"),
+            ColumnDefinitions = new ColumnDefinitions("50,140,2*,1.5*,120,120,120,110"),
             ColumnSpacing = 8
         };
 
@@ -677,7 +678,14 @@ public partial class MainWindow : Window
                 track.main.musicSlot = PulsarGame.MarioKartWii.musicIdxToCourseId[music.SelectedIndex];
         };
 
-        Control[] controls = { number, slot, file, name, author, version, music };
+        var variants = new Button
+        {
+            Content = $"Variants ({track.variants.Count})",
+            MinWidth = 104,
+            Command = new RelayCommand(() => ShowVariantEditor(index, track, variants))
+        };
+
+        Control[] controls = { number, slot, file, name, author, version, music, variants };
         for (int i = 0; i < controls.Length; i++)
         {
             Grid.SetColumn(controls[i], i);
@@ -693,6 +701,186 @@ public partial class MainWindow : Window
             Padding = new Thickness(9),
             Child = grid
         };
+    }
+
+    private void ShowVariantEditor(int trackIndex, Cup.Track track, Button sourceButton)
+    {
+        var editor = new Window
+        {
+            Title = $"Track {trackIndex + 1} Variants",
+            Width = 1040,
+            Height = 650,
+            MinWidth = 800,
+            MinHeight = 480,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+
+        var root = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"),
+            Margin = new Thickness(18),
+            RowSpacing = 12
+        };
+
+        var summary = new TextBlock
+        {
+            Text = "Create alternate versions of this track. Pulsar supports up to eight variants per track.",
+            Foreground = Brushes.Gray,
+            TextWrapping = TextWrapping.Wrap
+        };
+        root.Children.Add(summary);
+
+        var commonNameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        commonNameRow.Children.Add(new TextBlock { Text = "Shared track name", VerticalAlignment = VerticalAlignment.Center });
+        var commonName = new TextBox
+        {
+            Width = 340,
+            Text = track.commonName ?? "",
+            Watermark = "Name shown for the track group"
+        };
+        commonName.TextChanged += (_, _) => track.commonName = commonName.Text ?? "";
+        commonNameRow.Children.Add(commonName);
+        Grid.SetRow(commonNameRow, 1);
+        root.Children.Add(commonNameRow);
+
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var rows = new StackPanel { Spacing = 8 };
+        scroll.Content = rows;
+        Grid.SetRow(scroll, 2);
+        root.Children.Add(scroll);
+
+        void RefreshRows()
+        {
+            rows.Children.Clear();
+            for (int i = 0; i < track.variants.Count; i++)
+            {
+                Cup.Track.Variant variant = track.variants[i];
+                int rowIndex = i;
+                var row = new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("1.3*,1.6*,*,*,130,130,Auto"),
+                    ColumnSpacing = 8
+                };
+
+                var fileName = new TextBox
+                {
+                    Text = variant.fileName == Cup.defaultFile ? "" : variant.fileName,
+                    Watermark = "SZS filename"
+                };
+                fileName.TextChanged += (_, _) => variant.fileName = string.IsNullOrWhiteSpace(fileName.Text) ? Cup.defaultFile : fileName.Text.Trim();
+
+                var trackName = new TextBox
+                {
+                    Text = variant.trackName == Cup.defaultTrack ? "" : variant.trackName,
+                    Watermark = "Display name"
+                };
+                trackName.TextChanged += (_, _) => variant.trackName = string.IsNullOrWhiteSpace(trackName.Text) ? Cup.defaultTrack : trackName.Text.Trim();
+
+                var authorName = new TextBox
+                {
+                    Text = variant.authorName == Cup.defaultAuthor ? "" : variant.authorName,
+                    Watermark = "Author"
+                };
+                authorName.TextChanged += (_, _) => variant.authorName = string.IsNullOrWhiteSpace(authorName.Text) ? Cup.defaultAuthor : authorName.Text.Trim();
+
+                var versionName = new TextBox
+                {
+                    Text = variant.versionName == Cup.defaultVersion ? "" : variant.versionName,
+                    Watermark = "Version"
+                };
+                versionName.TextChanged += (_, _) => variant.versionName = versionName.Text?.Trim() ?? "";
+
+                var courseSlot = new ComboBox
+                {
+                    ItemsSource = PulsarGame.MarioKartWii.idxToFullNames,
+                    SelectedIndex = Array.IndexOf(PulsarGame.MarioKartWii.idxToCourseId, variant.slot)
+                };
+                courseSlot.SelectionChanged += (_, _) =>
+                {
+                    if (courseSlot.SelectedIndex >= 0)
+                        variant.slot = PulsarGame.MarioKartWii.idxToCourseId[courseSlot.SelectedIndex];
+                };
+
+                var musicSlot = new ComboBox
+                {
+                    ItemsSource = PulsarGame.MarioKartWii.musicIdxToFullNames,
+                    SelectedIndex = Array.IndexOf(PulsarGame.MarioKartWii.musicIdxToCourseId, variant.musicSlot)
+                };
+                musicSlot.SelectionChanged += (_, _) =>
+                {
+                    if (musicSlot.SelectedIndex >= 0)
+                        variant.musicSlot = PulsarGame.MarioKartWii.musicIdxToCourseId[musicSlot.SelectedIndex];
+                };
+
+                var remove = new Button
+                {
+                    Content = "Remove",
+                    Command = new RelayCommand(() =>
+                    {
+                        if (rowIndex < track.variants.Count)
+                        {
+                            track.variants.RemoveAt(rowIndex);
+                            RefreshRows();
+                        }
+                    })
+                };
+
+                Control[] controls = { fileName, trackName, authorName, versionName, courseSlot, musicSlot, remove };
+                for (int column = 0; column < controls.Length; column++)
+                {
+                    Grid.SetColumn(controls[column], column);
+                    row.Children.Add(controls[column]);
+                }
+
+                rows.Children.Add(new Border
+                {
+                    Padding = new Thickness(8),
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(60, 63, 70)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(7),
+                    Child = row
+                });
+            }
+
+            sourceButton.Content = $"Variants ({track.variants.Count})";
+        }
+
+        var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
+        var limit = new TextBlock
+        {
+            Text = $"{track.variants.Count}/8 variants",
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = Brushes.Gray
+        };
+        var add = new Button
+        {
+            Content = "Add variant",
+            Command = new RelayCommand(() =>
+            {
+                if (track.variants.Count >= 8)
+                {
+                    SetStatus("Pulsar supports up to eight variants per track.");
+                    return;
+                }
+
+                track.variants.Add(new Cup.Track.Variant());
+                RefreshRows();
+                limit.Text = $"{track.variants.Count}/8 variants";
+            })
+        };
+        var close = new Button { Content = "Done", Command = new RelayCommand(editor.Close) };
+        footer.Children.Add(limit);
+        footer.Children.Add(add);
+        Grid.SetColumn(add, 1);
+        footer.Children.Add(close);
+        Grid.SetColumn(close, 2);
+        Grid.SetRow(footer, 3);
+        root.Children.Add(footer);
+
+        editor.Content = root;
+        editor.Closed += (_, _) => sourceButton.Content = $"Variants ({track.variants.Count})";
+        RefreshRows();
+        editor.Show(this);
     }
 
     private void UpdateProbabilities()
@@ -750,6 +938,27 @@ public partial class MainWindow : Window
         ctsCupCount = target;
         curCup = (ushort)Math.Min(curCup, cups.Count - 1);
         RefreshCup();
+    }
+
+    private async Task ChooseCupIconAsync()
+    {
+        var selected = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose a cup icon",
+            AllowMultiple = false,
+            FileTypeFilter = new[] { new FilePickerFileType("PNG images") { Patterns = new[] { "*.png" } } }
+        });
+
+        if (selected.Count == 0)
+            return;
+
+        string source = selected[0].Path.LocalPath;
+        string fileName = Path.GetFileName(source);
+        string destination = Path.Combine(workspace, "input", "CupIcons", fileName);
+        File.Copy(source, destination, true);
+        cupIconBox.Text = fileName;
+        cups[curCup].iconName = fileName;
+        SetStatus($"Added cup icon {fileName}.");
     }
 
     private async Task AddTracksAsync()
