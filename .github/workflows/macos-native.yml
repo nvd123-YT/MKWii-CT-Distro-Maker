@@ -76,7 +76,12 @@ jobs:
           export CFLAGS="-I$BREW_PREFIX/include"
           export CPPFLAGS="-I$BREW_PREFIX/include"
           export LDFLAGS="-L$BREW_PREFIX/lib"
-          make -j"$(sysctl -n hw.ncpu)" wszst wimgt wbmgt NOWIIMM=1
+          # Wiimm's legacy data tables contain intentionally packed pointer fields.
+          # Apple's ARM64 chained-fixup linker rejects these unaligned relocations.
+          # Disable chained fixups for these self-contained CLI tools; classic dyld
+          # relocations remain supported by the macOS 13+ deployment target.
+          printf 'int main(void) { return 0; }\n' | clang -x c - -Wl,-no_fixup_chains -o "$RUNNER_TEMP/no-fixup-linker-check"
+          make -j"$(sysctl -n hw.ncpu)" wszst wimgt wbmgt NOWIIMM=1 LDFLAGS="-Wl,-no_fixup_chains -L$BREW_PREFIX/lib"
           for tool in wszst wimgt wbmgt; do
             test -x "$SZS_PROJECT/$tool"
             file "$SZS_PROJECT/$tool"
