@@ -185,10 +185,7 @@ public partial class MainWindow : Window
     private readonly TextBox cc150Box = new();
     private readonly TextBox hawTimerBox = new();
     private readonly ComboBox trackBlockingBox = new();
-    private readonly TextBox ghost150 = new();
-    private readonly TextBox ghost200 = new();
-    private readonly TextBox ghost150F = new();
-    private readonly TextBox ghost200F = new();
+    private readonly TextBox[,] ghostBoxes = new TextBox[4, 4];
     private readonly StackPanel trackRows = new();
     private readonly TextBlock selectedCupTitle = new();
 
@@ -424,31 +421,81 @@ public partial class MainWindow : Window
         var grid = new Grid
         {
             RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto"),
-            ColumnDefinitions = new ColumnDefinitions("180,*"),
-            RowSpacing = 14,
-            ColumnSpacing = 12
+            ColumnDefinitions = new ColumnDefinitions("130,*,*,*,*"),
+            RowSpacing = 10,
+            ColumnSpacing = 10
         };
-        grid.Children.Add(new TextBlock { Text = "Time-trial expert ghost files", FontSize = 20, FontWeight = FontWeight.SemiBold });
-        string[] labels = { "150cc Experts", "200cc Experts", "150cc Feather Experts", "200cc Feather Experts" };
-        TextBox[] boxes = { ghost150, ghost200, ghost150F, ghost200F };
-        for (int i = 0; i < labels.Length; i++)
+
+        string[] modes = { "150cc", "200cc", "150cc Feather", "200cc Feather" };
+        grid.Children.Add(new TextBlock
         {
-            var label = new TextBlock { Text = labels[i], VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.Gray };
-            var input = boxes[i];
-            input.Watermark = "RKG filename without .rkg";
-            input.TextChanged += (_, _) =>
+            Text = "Expert ghost files",
+            FontSize = 20,
+            FontWeight = FontWeight.SemiBold
+        });
+
+        var trackHeader = new TextBlock
+        {
+            Text = "Track",
+            Foreground = Brushes.Gray,
+            FontWeight = FontWeight.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetRow(trackHeader, 1);
+        grid.Children.Add(trackHeader);
+
+        for (int mode = 0; mode < modes.Length; mode++)
+        {
+            var header = new TextBlock
             {
-                if (!refreshing && cups.Count > curCup)
-                {
-                    cups[curCup].tracks[0].expertFileNames[i] = input.Text ?? "";
-                }
+                Text = modes[mode],
+                Foreground = Brushes.Gray,
+                FontWeight = FontWeight.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
             };
-            Grid.SetRow(label, i + 1);
-            Grid.SetRow(input, i + 1);
-            Grid.SetColumn(input, 1);
-            grid.Children.Add(label);
-            grid.Children.Add(input);
+            Grid.SetRow(header, 1);
+            Grid.SetColumn(header, mode + 1);
+            grid.Children.Add(header);
         }
+
+        for (int track = 0; track < 4; track++)
+        {
+            var trackLabel = new TextBlock
+            {
+                Text = $"Track {track + 1}",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetRow(trackLabel, track + 2);
+            grid.Children.Add(trackLabel);
+
+            for (int mode = 0; mode < 4; mode++)
+            {
+                var input = new TextBox { Watermark = "RKG name (no extension)" };
+                ghostBoxes[track, mode] = input;
+                int row = track;
+                int column = mode;
+                input.TextChanged += (_, _) =>
+                {
+                    if (!refreshing && cups.Count > curCup)
+                        cups[curCup].tracks[row].expertFileNames[column] = input.Text ?? "";
+                };
+
+                Grid.SetRow(input, track + 2);
+                Grid.SetColumn(input, mode + 1);
+                grid.Children.Add(input);
+            }
+        }
+
+        var note = new TextBlock
+        {
+            Text = "Place ghost files in input/150Experts, input/200Experts, input/150FeaExperts, or input/200FeaExperts.",
+            Foreground = Brushes.Gray,
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap
+        };
+        Grid.SetRow(note, 0);
+        Grid.SetColumnSpan(note, 5);
+        grid.Children.Add(note);
         return new ScrollViewer { Content = grid };
     }
 
@@ -554,10 +601,9 @@ public partial class MainWindow : Window
             trackRows.Children.Add(BuildTrackRow(i, cup.tracks[i]));
         }
 
-        ghost150.Text = cup.tracks[0].expertFileNames[0];
-        ghost200.Text = cup.tracks[0].expertFileNames[1];
-        ghost150F.Text = cup.tracks[0].expertFileNames[2];
-        ghost200F.Text = cup.tracks[0].expertFileNames[3];
+        for (int track = 0; track < 4; track++)
+            for (int mode = 0; mode < 4; mode++)
+                ghostBoxes[track, mode].Text = cup.tracks[track].expertFileNames[mode] ?? "";
 
         modFolderBox.Text = parameters.modFolderName;
         dateBox.Text = date;
