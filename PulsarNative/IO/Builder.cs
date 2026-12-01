@@ -33,7 +33,11 @@ namespace Pulsar_Pack_Creator.IO
             this.createXML = createXML;
 
             string[] info = Directory.GetFiles("input/", "*", SearchOption.AllDirectories);
-            inputFiles = info.Select(s => s.Replace('\\', '/').ToLowerInvariant()).ToArray();
+            inputFilePaths = info.ToDictionary(
+                path => path.Replace('\\', '/').ToLowerInvariant(),
+                path => path,
+                StringComparer.Ordinal);
+            inputFiles = inputFilePaths.Keys.ToArray();
         }
 
 
@@ -51,6 +55,7 @@ namespace Pulsar_Pack_Creator.IO
         readonly BuildParams buildParams;
         readonly bool createXML;
         readonly string[] inputFiles;
+        readonly Dictionary<string, string> inputFilePaths;
         readonly string modFolder;
         readonly string date;
 
@@ -60,6 +65,12 @@ namespace Pulsar_Pack_Creator.IO
         List<PulsarGame.TrackV3> mainTracksList = new List<PulsarGame.TrackV3>();
         List<PulsarGame.Variant> variantTracksList = new List<PulsarGame.Variant>();
         //List<(string, int)> stringPool = new List<(string, int)>();
+
+        private string ResolveInputPath(string normalizedPath)
+        {
+            string key = normalizedPath.Replace('\\', '/').ToLowerInvariant();
+            return inputFilePaths.TryGetValue(key, out string actualPath) ? actualPath : normalizedPath;
+        }
 
         public Result Build()
         {
@@ -366,7 +377,7 @@ namespace Pulsar_Pack_Creator.IO
             string fileName = track.main.fileName;
             if (buildParams != BuildParams.ConfigOnly)
             {
-                string curFile = $"input/{fileName}.szs".ToLowerInvariant(); //guaranteed to exist, has been checked by writevariant
+                string curFile = ResolveInputPath($"input/{fileName}.szs"); //guaranteed to exist, has been checked by WriteVariant
                 crc32 = BitConverter.ToUInt32(System.IO.Hashing.Crc32.Hash(File.ReadAllBytes(curFile)), 0);
             }
             if (!isFake)
@@ -396,6 +407,7 @@ namespace Pulsar_Pack_Creator.IO
                             error = $"{rkgName}";
                             return Result.FileNotFound;
                         }
+                        rkgName = ResolveInputPath(rkgName);
                         using BigEndianReader rkg = new BigEndianReader(File.Open(rkgName, FileMode.Open));
                         rkg.BaseStream.Position = 0xC;
                         ushort halfC = rkg.ReadUInt16();
@@ -434,7 +446,7 @@ namespace Pulsar_Pack_Creator.IO
                 if (buildParams != BuildParams.ConfigOnly)
                 {
                     string suffix = variantIdx == 0 ? "" : $"_{variantIdx}";
-                    File.Copy($"input/{fileName}.szs", $"{modFolder}/Tracks/{idx}{suffix}.szs", true);
+                    File.Copy(ResolveInputPath($"input/{fileName}.szs"), $"{modFolder}/Tracks/{idx}{suffix}.szs", true);
                 }
 
             }
