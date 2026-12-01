@@ -616,7 +616,7 @@ namespace Pulsar_Pack_Creator.IO
                     if (hasCustomIcons)
                     {
                         ProcessStartInfo wszstProcessInfo = new ProcessStartInfo();
-                        wszstProcessInfo.FileName = @"wszst.exe";
+                        wszstProcessInfo.FileName = ToolPaths.Get("wszst");
                         wszstProcessInfo.Arguments = $"create temp/UIAssets.d --dest \"{modFolder}/Assets/UIAssets.szs\" -o";
                         wszstProcessInfo.CreateNoWindow = true;
                         wszstProcessInfo.WindowStyle = ProcessWindowStyle.Hidden;
