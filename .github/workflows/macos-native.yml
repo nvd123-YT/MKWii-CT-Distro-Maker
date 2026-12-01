@@ -1,0 +1,89 @@
+name: Native macOS ARM64 DMG
+
+on:
+  push:
+    branches:
+      - macos-native
+    paths:
+      - ".github/workflows/macos-native.yml"
+      - "macOS-native/**"
+      - "PulsarNative/**"
+      - "PulsarPackCreator/Resources/**"
+      - "PulsarPackCreator/IO/BigEndianIO.cs"
+      - "PulsarPackCreator/IO/Importer.cs"
+      - "PulsarPackCreator/Game Structs.cs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-arm64:
+    name: Build native Apple Silicon app and DMG
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Check out Pulsar fork
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install Wiimm SZS build dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew update
+          brew install libpng
+          echo "BREW_PREFIX=$(brew --prefix)" >> "$GITHUB_ENV"
+
+      - name: Build native ARM64 Wiimm tools from source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/Wiimm/wiimms-szs-tools.git "$RUNNER_TEMP/wiimms-szs-tools"
+          SZS_PROJECT="$RUNNER_TEMP/wiimms-szs-tools/project"
+          cd "$SZS_PROJECT"
+          export CFLAGS="-I$BREW_PREFIX/include"
+          export CPPFLAGS="-I$BREW_PREFIX/include"
+          export LDFLAGS="-L$BREW_PREFIX/lib"
+          make -j"$(sysctl -n hw.ncpu)" wszst wimgt wbmgt NOWIIMM=1
+          for tool in wszst wimgt wbmgt; do
+            test -x "$SZS_PROJECT/$tool"
+            file "$SZS_PROJECT/$tool"
+            lipo -archs "$SZS_PROJECT/$tool" | grep -q arm64
+            "$SZS_PROJECT/$tool" --help > "$RUNNER_TEMP/$tool-help.txt" 2>&1 || true
+            test -s "$RUNNER_TEMP/$tool-help.txt"
+          done
+          echo "SZS_PROJECT_DIR=$SZS_PROJECT" >> "$GITHUB_ENV"
+
+      - name: Restore and compile native Avalonia app
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet restore PulsarNative/PulsarNative.csproj -r osx-arm64
+          dotnet build PulsarNative/PulsarNative.csproj \
+            --configuration Release \
+            --runtime osx-arm64 \
+            --no-restore
+
+      - name: Build and verify native macOS DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DIST_DIR="$GITHUB_WORKSPACE/dist/native"
+          export BUILD_DIR="$RUNNER_TEMP/pulsar-native-build"
+          export PUBLISH_DIR="$RUNNER_TEMP/pulsar-native-publish"
+          bash macOS-native/build-dmg.sh
+          test -s "$DIST_DIR/Pulsar-Pack-Creator-macOS-ARM64-2.0.1-native.dmg"
+          hdiutil verify "$DIST_DIR/Pulsar-Pack-Creator-macOS-ARM64-2.0.1-native.dmg"
+
+      - name: Upload native DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pulsar-Pack-Creator-macOS-Native-ARM64
+          path: dist/native/*.dmg
+          if-no-files-found: error
+          retention-days: 14
