@@ -22,6 +22,29 @@ permissions:
   contents: read
 
 jobs:
+  compile-check:
+    name: Cross-compile native macOS application
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out Pulsar fork
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore and build ARM64 app
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet restore PulsarNative/PulsarNative.csproj -r osx-arm64
+          dotnet build PulsarNative/PulsarNative.csproj \
+            --configuration Release \
+            --runtime osx-arm64 \
+            --no-restore
+
   native-arm64:
     name: Build native Apple Silicon app and DMG
     runs-on: macos-26
