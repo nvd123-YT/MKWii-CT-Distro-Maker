@@ -113,5 +113,9 @@ mkdir -p "${WORKSPACE}/input" "${WORKSPACE}/input/CupIcons" "${WORKSPACE}/output
 cd "${WORKSPACE}"
 
 echo "Launching Pulsar at $(date)"
+set +e
+run_x64 "${WINE_BIN}" "${WORKSPACE_EXE}"
+APP_STATUS=$?
+set -e
 echo "Pulsar exited with status ${APP_STATUS} at $(date)"
-exit "${APA_STATUS}"
+exit "${APP_STATUS}"
