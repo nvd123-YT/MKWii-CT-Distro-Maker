@@ -880,6 +880,7 @@ namespace Pulsar_Pack_Creator.IO
                                         error = expertName;
                                         return Result.FileNotFound;
                                     }
+                                    rkgName = ResolveInputPath(rkgName);
                                     using BigEndianReader rkg = new BigEndianReader(File.Open(rkgName, FileMode.Open));
                                     rkg.BaseStream.Position = 0xC;
                                     ushort halfC = rkg.ReadUInt16();
