@@ -47,7 +47,7 @@ jobs:
 
   native-arm64:
     name: Build native Apple Silicon app and DMG
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - name: Check out Pulsar fork
@@ -58,36 +58,57 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Install Wiimm SZS build dependency
+      - name: Prepare ARM64 libpng for cross-compilation
         shell: bash
         run: |
           set -euo pipefail
-          brew update
-          brew install libpng
-          echo "BREW_PREFIX=$(brew --prefix)" >> "$GITHUB_ENV"
+          BREW_PREFIX="$(brew --prefix)"
+          LIBPNG_SOURCE="$RUNNER_TEMP/libpng-src"
+          LIBPNG_BUILD="$RUNNER_TEMP/libpng-build"
+          LIBPNG_PREFIX="$RUNNER_TEMP/libpng-arm64"
+          git clone --depth 1 https://github.com/pnggroup/libpng.git "$LIBPNG_SOURCE"
+          cmake -S "$LIBPNG_SOURCE" -B "$LIBPNG_BUILD" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+            -DCMAKE_INSTALL_PREFIX="$LIBPNG_PREFIX" \
+            -DPNG_SHARED=OFF \
+            -DPNG_STATIC=ON \
+            -DPNG_FRAMEWORK=OFF \
+            -DPNG_TESTS=OFF
+          cmake --build "$LIBPNG_BUILD" --config Release --parallel "$(sysctl -n hw.ncpu)"
+          cmake --install "$LIBPNG_BUILD" --config Release
+          test -s "$LIBPNG_PREFIX/lib/libpng.a"
+          lipo -archs "$LIBPNG_PREFIX/lib/libpng.a" | grep -q arm64
+          mkdir -p "$BREW_PREFIX/lib"
+          ln -sf "$LIBPNG_PREFIX/lib/libpng.a" "$BREW_PREFIX/lib/libpng.a"
+          echo "BREW_PREFIX=$BREW_PREFIX" >> "$GITHUB_ENV"
+          echo "ARM64_LIBPNG_PREFIX=$LIBPNG_PREFIX" >> "$GITHUB_ENV"
 
-      - name: Build native ARM64 Wiimm tools from source
+      - name: Cross-compile native ARM64 Wiimm tools from source
         shell: bash
         run: |
           set -euo pipefail
           git clone --depth 1 https://github.com/Wiimm/wiimms-szs-tools.git "$RUNNER_TEMP/wiimms-szs-tools"
           SZS_PROJECT="$RUNNER_TEMP/wiimms-szs-tools/project"
           cd "$SZS_PROJECT"
-          export CFLAGS="-I$BREW_PREFIX/include"
-          export CPPFLAGS="-I$BREW_PREFIX/include"
-          export LDFLAGS="-L$BREW_PREFIX/lib"
+          export CC=clang
+          export CFLAGS="-arch arm64 -mmacosx-version-min=13.0 -I$ARM64_LIBPNG_PREFIX/include"
+          export CPPFLAGS="-arch arm64 -mmacosx-version-min=13.0 -I$ARM64_LIBPNG_PREFIX/include"
+          export LDFLAGS="-arch arm64 -mmacosx-version-min=13.0 -Wl,-no_fixup_chains -L$BREW_PREFIX/lib"
           # Wiimm's legacy data tables contain intentionally packed pointer fields.
           # Apple's ARM64 chained-fixup linker rejects these unaligned relocations.
-          # Disable chained fixups for these self-contained CLI tools; classic dyld
-          # relocations remain supported by the macOS 13+ deployment target.
-          printf 'int main(void) { return 0; }\n' | clang -x c - -Wl,-no_fixup_chains -o "$RUNNER_TEMP/no-fixup-linker-check"
-          make -j"$(sysctl -n hw.ncpu)" wszst wimgt wbmgt NOWIIMM=1 LDFLAGS="-Wl,-no_fixup_chains -L$BREW_PREFIX/lib"
+          # Disable chained fixups for these self-contained CLI tools.
+          printf 'int main(void) { return 0; }\n' | clang -arch arm64 -x c - -Wl,-no_fixup_chains -o "$RUNNER_TEMP/no-fixup-linker-check"
+          make -j"$(sysctl -n hw.ncpu)" CC=clang wszst wimgt wbmgt NOWIIMM=1 LIBPNG="$BREW_PREFIX/lib/libpng.a -lz"
           for tool in wszst wimgt wbmgt; do
             test -x "$SZS_PROJECT/$tool"
             file "$SZS_PROJECT/$tool"
-            lipo -archs "$SZS_PROJECT/$tool" | grep -q arm64
-            "$SZS_PROJECT/$tool" --help > "$RUNNER_TEMP/$tool-help.txt" 2>&1 || true
-            test -s "$RUNNER_TEMP/$tool-help.txt"
+            ARCHS="$(lipo -archs "$SZS_PROJECT/$tool")"
+            echo "$tool architectures: $ARCHS"
+            [[ "$ARCHS" == *arm64* ]]
+            # The runner is Intel, so do not execute the ARM64 tools here.
+            otool -hv "$SZS_PROJECT/$tool" | grep -q ARM64
           done
           echo "SZS_PROJECT_DIR=$SZS_PROJECT" >> "$GITHUB_ENV"
 
